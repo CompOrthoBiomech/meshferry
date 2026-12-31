@@ -1,0 +1,46 @@
+[project]
+name = "meshferry"
+version = "0.1.0.dev0"
+description = "Slim, typed mesh file translation (Gmsh, VTU/VTK, Abaqus .inp, MED) for finite element work, FEBio in particular."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Scott Sibole" }]
+keywords = ["mesh", "finite element", "FEBio", "gmsh", "vtk", "abaqus", "med", "file formats"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering",
+]
+# Same floor as pyfebio, its first user.
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "h5py>=3.10", # MED files are HDF5
+]
+
+[project.urls]
+Homepage = "https://github.com/CompOrthoBiomech/meshferry"
+Issues = "https://github.com/CompOrthoBiomech/meshferry/issues"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.6", "ty>=1.0"]
+
+[build-system]
+requires = ["uv_build>=0.8.13,<0.10"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+extend-select = ["I", "UP", "B", "NPY"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,44 @@
+# meshferry
+
+Slim, typed mesh file translation for finite element work, made for the FEBio community.
+
+Status: **pre-alpha**. The mesh model is in place; format readers and writers are being
+added (see [docs/design.md](docs/design.md)).
+
+| Format | Status |
+|---|---|
+| Gmsh MSH 4.1 | planned (next) |
+| VTU / VTK XML | planned |
+| Abaqus .inp | planned |
+| MED (Salome, code_aster) | planned |
+
+Why another mesh library? meshio is no longer maintained, its VTU reader fails on Python
+3.13.13 and later, and its API is awkward for FE work. meshferry keeps meshio's virtue of
+few dependencies (numpy, h5py) and gives you:
+
+- one `Mesh` object: points, cell blocks, point/cell data, named point and cell sets;
+- FEBio-style cell type names (`tet10`, `hex20`, `tri3`, ...);
+- 0-based connectivity in VTK node order, whatever the file format.
+
+```python
+import numpy as np
+import meshferry as mf
+
+mesh = mf.Mesh(
+    points=np.random.rand(8, 3),
+    blocks=[mf.CellBlock("hex8", np.arange(8).reshape(1, 8))],
+    cell_sets={"all": {0: np.array([0])}},
+)
+```
+
+## Development
+
+```bash
+uv sync
+uv run pytest
+uv run ruff check . && uv run ruff format .
+uv run ty check
+```
+
+## License
+Apache-2.0
