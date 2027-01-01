@@ -149,32 +149,42 @@ def test_blocks_without_ids_numbered_after_those_with(tmp_path):
     assert back.blocks[1].cell_data["id"].tolist() == [5]
 
 
-@pytest.mark.parametrize(
-    ("change", "message"),
-    [
-        ({"point_data": {"id": np.array([1, 1, 2])}}, "point data 'id' must be unique positive"),
-        ({"point_data": {"id": np.array([0, 1, 2])}}, "point data 'id' must be unique positive"),
-        ({"point_data": {"id": np.array([1.0, 2, 3])}}, "integer array"),
-        ({"cell_sets": {'say "hi"': {0: np.array([0])}}}, "cannot contain quotes"),
-    ],
-)
-def test_bad_meshes(tmp_path, change, message):
-    parts = {
-        "points": np.array([[0.0, 0, 0], [1, 0, 0], [0, 1, 0]]),
-        "blocks": [mf.CellBlock("tri3", np.array([[0, 1, 2]]))],
-    }
-    with pytest.raises(ValueError, match=message):
-        gmsh.write(tmp_path / "out.msh", mf.Mesh(**(parts | change)))
+def _tri_mesh(**change) -> mf.Mesh:
+    return mf.Mesh(
+        np.array([[0.0, 0, 0], [1, 0, 0], [0, 1, 0]]), [mf.CellBlock("tri3", np.array([[0, 1, 2]]))], **change
+    )
+
+
+def test_repeated_point_ids_are_renumbered_with_a_warning(tmp_path):
+    with pytest.warns(UserWarning, match="point data 'id' repeats"):
+        gmsh.write(tmp_path / "out.msh", _tri_mesh(point_data={"id": np.array([4, 4, 2])}))
+    assert gmsh.read(tmp_path / "out.msh").point_data["id"].tolist() == [1, 2, 3]
+
+
+def test_points_without_ids_numbered_after_the_largest(tmp_path):
+    gmsh.write(tmp_path / "out.msh", _tri_mesh(point_data={"id": np.array([0, 7, -1])}))
+    assert gmsh.read(tmp_path / "out.msh").point_data["id"].tolist() == [8, 7, 9]
+
+
+def test_non_integer_point_ids_are_not_used(tmp_path):
+    gmsh.write(tmp_path / "out.msh", _tri_mesh(point_data={"id": np.array([1.5, 2, 3])}))
+    assert gmsh.read(tmp_path / "out.msh").point_data["id"].tolist() == [1, 2, 3]
+
+
+def test_quotes_in_set_names(tmp_path):
+    with pytest.raises(ValueError, match="cannot contain quotes"):
+        gmsh.write(tmp_path / "out.msh", _tri_mesh(cell_sets={'say "hi"': {0: np.array([0])}}))
 
 
 def test_repeated_element_ids_across_blocks(tmp_path):
     mesh = mf.Mesh(
         points=np.array([[0.0, 0, 0], [1, 0, 0], [0, 1, 0]]),
         blocks=[
-            mf.CellBlock("line2", np.array([[0, 1]]), {"id": np.array([1])}),
-            mf.CellBlock("tri3", np.array([[0, 1, 2]]), {"id": np.array([1])}),
+            mf.CellBlock("line2", np.array([[0, 1]]), {"id": np.array([5])}),
+            mf.CellBlock("tri3", np.array([[0, 1, 2]]), {"id": np.array([5])}),
         ],
     )
-    with pytest.raises(ValueError, match="cell data 'id' must be unique"):
+    with pytest.warns(UserWarning, match="cell data 'id' repeats"):
         gmsh.write(tmp_path / "out.msh", mesh)
-    gmsh.write(tmp_path / "out.msh", mesh, keep_ids=False)
+    back = gmsh.read(tmp_path / "out.msh")
+    assert [b.cell_data["id"].tolist() for b in back.blocks] == [[1], [2]]

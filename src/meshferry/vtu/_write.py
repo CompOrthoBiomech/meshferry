@@ -101,8 +101,8 @@ def write(
       the XML: smallest, fastest) or "ascii". `compression` ("zlib", "lzma" or None)
       applies to the binary encodings.
     - Cells are written block by block, in VTK node order.
-    - Point data and cell data are written as arrays; cell data must be on every block, with
-      the same components. Point and cell sets become UInt8 arrays ``set:<name>``
+    - Point data and cell data are written as arrays. Cell data on some blocks only is
+      filled on the others with NaN (floats), -1 (signed integers) or 0 (unsigned, bool). Point and cell sets become UInt8 arrays ``set:<name>``
       (1 = member), which the reader turns back into sets and ParaView can threshold.
     """
     if encoding not in ("binary", "appended", "ascii"):
@@ -172,16 +172,25 @@ def _add_set(arrays: dict, name: str, ids: NDArray, rows: int, kind: str) -> Non
     arrays[key] = mask
 
 
+def _fill(dtype: np.dtype):
+    """Value for cells of blocks without an array: NaN, -1 (signed), 0 (unsigned, bool)."""
+    if dtype.kind in "fc":
+        return np.nan
+    return -1 if dtype.kind == "i" else 0
+
+
 def _cell_arrays(mesh: Mesh) -> dict[str, NDArray]:
     names = dict.fromkeys(k for b in mesh.blocks for k in b.cell_data)
     arrays = {}
     for name in names:
-        parts = []
-        for b in mesh.blocks:
-            if name not in b.cell_data:
-                raise ValueError(f"cell data {name!r} is on some blocks only; VTU needs it on every cell")
-            parts.append(np.asarray(b.cell_data[name]))
-        if len({p.shape[1:] for p in parts}) > 1:
+        present = [np.asarray(b.cell_data[name]) for b in mesh.blocks if name in b.cell_data]
+        if len({p.shape[1:] for p in present}) > 1:
             raise ValueError(f"cell data {name!r} has different components in different blocks")
+        dtype = np.result_type(*present)
+        tail = present[0].shape[1:]
+        parts = [
+            np.asarray(b.cell_data[name]) if name in b.cell_data else np.full((len(b), *tail), _fill(dtype), dtype)
+            for b in mesh.blocks
+        ]
         arrays[name] = np.concatenate(parts)
     return arrays

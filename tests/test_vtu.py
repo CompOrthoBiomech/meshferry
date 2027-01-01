@@ -182,7 +182,6 @@ def _tri(**cell_data) -> mf.CellBlock:
 @pytest.mark.parametrize(
     ("mesh", "kwargs", "message"),
     [
-        (mf.Mesh(np.eye(3), [_tri(a=np.array([1])), _tri()]), {}, "'a' is on some blocks only"),
         (mf.Mesh(np.eye(3), [_tri(a=np.zeros((1, 2))), _tri(a=np.zeros((1, 3)))]), {}, "different components"),
         (mf.Mesh(np.eye(3), [_tri(a=np.array(["x"]))]), {}, "cannot be written to VTU"),
         (
@@ -197,3 +196,15 @@ def _tri(**cell_data) -> mf.CellBlock:
 def test_write_errors(tmp_path, mesh, kwargs, message):
     with pytest.raises(ValueError, match=message):
         vtu.write(tmp_path / "out.vtu", mesh, **kwargs)
+
+
+def test_cell_data_on_some_blocks_is_filled(tmp_path):
+    mesh = mf.Mesh(
+        np.eye(3),
+        [_tri(i=np.array([4]), f=np.array([0.5]), u=np.array([3], np.uint8)), _tri(), _tri(i=np.array([6]))],
+    )
+    vtu.write(tmp_path / "out.vtu", mesh)
+    back = vtu.read(tmp_path / "out.vtu").blocks[0]
+    assert back.cell_data["i"].tolist() == [4, -1, 6]
+    np.testing.assert_array_equal(back.cell_data["f"], [0.5, np.nan, np.nan])
+    assert back.cell_data["u"].tolist() == [3, 0, 0]

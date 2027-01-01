@@ -18,6 +18,7 @@ from pathlib import Path
 import numpy as np
 from numpy.typing import NDArray
 
+from .._ids import cell_ids, point_ids
 from ..cells import CellType, cell_type
 from ..mesh import Mesh
 from ..node_order import reorder
@@ -75,36 +76,6 @@ class _Out:
         self.text(f"\n$End{name}\n" if self.binary else f"$End{name}\n")
 
 
-def _tags(values: NDArray | None, n: int, what: str) -> NDArray[np.int64] | None:
-    """`values` as Gmsh tags (unique positive integers), or None if there are none."""
-    if values is None:
-        return None
-    tags = np.asarray(values)
-    if tags.ndim != 1 or (tags.size and not np.issubdtype(tags.dtype, np.integer)):
-        raise ValueError(f"{what} must be a 1D integer array to use as Gmsh tags")
-    tags = tags.astype(np.int64)
-    if np.any(tags <= 0) or len(np.unique(tags)) != n:
-        raise ValueError(f"{what} must be unique positive integers to keep as Gmsh tags; pass keep_ids=False")
-    return tags
-
-
-def _element_tags(mesh: Mesh, keep_ids: bool, extra: int) -> tuple[list[NDArray[np.int64]], NDArray[np.int64]]:
-    """Element tags per block, and `extra` more for point-set vertices."""
-    given = [b.cell_data.get("id") if keep_ids else None for b in mesh.blocks]
-    known = [np.asarray(g, dtype=np.int64) for g in given if g is not None]
-    if known:
-        _tags(np.concatenate(known), sum(map(len, known)), "cell data 'id'")
-    next_tag = _span(np.concatenate(known))[1] + 1 if known else 1
-    out = []
-    for b, g in zip(mesh.blocks, given, strict=True):
-        if g is not None:
-            out.append(np.asarray(g, dtype=np.int64))
-        else:
-            out.append(np.arange(next_tag, next_tag + len(b), dtype=np.int64))
-            next_tag += len(b)
-    return out, np.arange(next_tag, next_tag + extra, dtype=np.int64)
-
-
 def _span(tags: NDArray[np.int64]) -> tuple[int, int]:
     """(smallest, largest) tag, (0, 0) if none."""
     if not len(tags):
@@ -122,7 +93,8 @@ def write(path: str | Path, mesh: Mesh, *, binary: bool = False, keep_ids: bool 
     """Write `mesh` as a Gmsh MSH 4.1 file.
 
     - Node tags are ``point_data["id"]`` and element tags ``cell_data["id"]`` when
-      `keep_ids` and present (they must be unique positive integers); otherwise from 1.
+      `keep_ids` (see meshferry._ids: cells without ids are numbered after the largest;
+      repeated ids are renumbered from 1, with a warning).
     - Each cell set becomes one physical group per dimension it has cells in. Sets named
       ``physical_<dim>_<tag>`` (how the reader names unnamed groups) are written unnamed
       with that tag.
@@ -135,9 +107,7 @@ def write(path: str | Path, mesh: Mesh, *, binary: bool = False, keep_ids: bool 
     if points.shape[1] == 2:
         points = np.column_stack([points, np.zeros(len(points))])
     n_points = len(points)
-    node_tags = _tags(mesh.point_data.get("id") if keep_ids else None, n_points, "point data 'id'")
-    if node_tags is None:
-        node_tags = np.arange(1, n_points + 1, dtype=np.int64)
+    node_tags = point_ids(mesh, keep_ids)
     for name in [*mesh.cell_sets, *mesh.point_sets]:
         _check_name(name)
 
@@ -150,7 +120,7 @@ def write(path: str | Path, mesh: Mesh, *, binary: bool = False, keep_ids: bool 
         for p in np.setdiff1d(np.asarray(ids, dtype=np.int64), covered).tolist():
             extra_sets.setdefault(p, []).append(name)
     extra_points = np.array(sorted(extra_sets), dtype=np.int64)
-    block_tags, extra_tags = _element_tags(mesh, keep_ids, len(extra_points))
+    block_tags, extra_tags = cell_ids(mesh, keep_ids, len(extra_points))
 
     # Elements grouped into entities by (dimension, original entity, sets, [point]).
     entities: dict[tuple, _Entity] = {}
