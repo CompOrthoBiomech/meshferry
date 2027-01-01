@@ -12,6 +12,7 @@ def assert_same(a: mf.Mesh, b: mf.Mesh) -> None:
     assert [x.type for x in a.blocks] == [x.type for x in b.blocks]
     for x, y in zip(a.blocks, b.blocks, strict=True):
         np.testing.assert_array_equal(x.cells, y.cells, err_msg=x.type)
+        assert x.label == y.label, x.type
         assert x.cell_data.keys() == y.cell_data.keys()
         for k in x.cell_data:
             np.testing.assert_array_equal(x.cell_data[k], y.cell_data[k], err_msg=f"{x.type} {k}")

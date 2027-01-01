@@ -30,6 +30,16 @@ def _rows(values: NDArray[np.int64], per_line: int = 16) -> str:
     return ",\n".join(lines) + "\n" if lines else ""
 
 
+def _label(label: str | None, cell: str) -> str | None:
+    """`label` if it is an Abaqus element name for `cell` cells, else None."""
+    if not label:
+        return None
+    try:
+        return label.upper() if element_type(label).name == cell else None
+    except ValueError:
+        return None
+
+
 def _cyclic_equal(a: tuple[int, ...], b: tuple[int, ...]) -> bool:
     if len(a) != len(b) or set(a) != set(b):
         return False
@@ -104,8 +114,9 @@ def write(
     """Write the mesh as an Abaqus input file (no parts: one flat model).
 
     - Element type names: `element_types` (meshferry type -> Abaqus name, e.g.
-      ``{"tri3": "CPS3", "hex8": "C3D8R"}``), else ``abaqus.DEFAULT_NAMES`` (C3D4, C3D10,
-      C3D8, S3, S4, T3D2, ...).
+      ``{"tri3": "CPS3", "hex8": "C3D8R"}``) first; else the block's `label` if it is an
+      Abaqus name for that cell type (the reader sets it, so C3D8R stays C3D8R); else
+      ``abaqus.DEFAULT_NAMES`` (C3D4, C3D10, C3D8, S3, S4, T3D2, ...).
     - Node and element labels from ``id`` data when `keep_ids` (see meshferry._ids).
     - Point sets -> ``*NSET``; cell sets -> ``*ELSET``. With `surfaces`, cells of a cell set
       that are faces of solid elements (or sides of shells) become an element-based
@@ -113,8 +124,8 @@ def write(
       no set are written as elements. Vertex cells become part of the ``*NSET`` of their
       set; vertex cells in no set cannot be written (Abaqus has no point element).
     """
-    names = dict(DEFAULT_NAMES) | dict(element_types or {})
-    for t, n in names.items():
+    chosen = dict(element_types or {})
+    for t, n in chosen.items():
         if element_type(n).name != t:
             raise ValueError(f"Abaqus element {n} is a {element_type(n).name}, not {t}")
     nodes = point_ids(mesh, keep_ids)
@@ -141,14 +152,15 @@ def write(
                     "set (written as *NSET) or leave that block out"
                 )
             continue
-        if block.type not in names:
+        name = chosen.get(block.type) or _label(block.label, block.type) or DEFAULT_NAMES.get(block.type)
+        if name is None:
             raise ValueError(f"{block.type} cells cannot be written to Abaqus .inp (no Abaqus node order)")
         keep = np.array([(b, r) not in used for r in range(len(block))], bool)
         if not keep.any():
             continue
         cells = reorder(block.cells[keep], block.type, "febio", "abaqus")
         table = np.column_stack([labels[b][keep], nodes[cells]])
-        out.append(f"*Element, type={names[block.type]}\n")
+        out.append(f"*Element, type={name}\n")
         out += [_rows(row) for row in table]
 
     nsets: dict[str, list[NDArray[np.int64]]] = {}

@@ -23,11 +23,15 @@ class CellBlock:
 
     `cells` is (n, nodes per cell): 0-based point indices, in FEBio node order.
     `cell_data` arrays have one row per cell of this block.
+    `label`: optional, the source format's own name for these cells where `type` alone is
+    ambiguous (Abaqus ``C3D8R`` vs ``C3D8``, both hex8). Writers of that format use it when
+    it is valid for `type`; others ignore it.
     """
 
     type: str
     cells: NDArray[np.int64]
     cell_data: Mapping[str, NDArray] = field(default_factory=dict)
+    label: str | None = None
 
     def __post_init__(self) -> None:
         ct = cell_type(self.type)
@@ -37,6 +41,8 @@ class CellBlock:
         if cells.size and not np.issubdtype(cells.dtype, np.integer):
             raise TypeError(f"{self.type} cells must be integer point indices, got {cells.dtype}")
         object.__setattr__(self, "cells", cells.astype(np.int64, copy=False))
+        if self.label is not None and not isinstance(self.label, str):
+            raise TypeError(f"{self.type} label must be a string or None, got {type(self.label).__name__}")
         for name, values in self.cell_data.items():
             if len(values) != len(cells):
                 raise ValueError(f"cell data {name!r}: {len(values)} rows for {len(cells)} {self.type} cells")

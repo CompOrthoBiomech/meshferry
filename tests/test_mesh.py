@@ -67,3 +67,10 @@ def test_block_shape_and_data_are_checked():
         mf.CellBlock("hex8", HEXES.astype(float))
     with pytest.raises(ValueError, match="1 rows for 2 hex8 cells"):
         mf.CellBlock("hex8", HEXES, {"id": np.array([1])})
+
+
+def test_block_label():
+    assert mf.CellBlock("tri3", np.array([[0, 1, 2]])).label is None
+    assert mf.CellBlock("tri3", np.array([[0, 1, 2]]), label="S3R").label == "S3R"
+    with pytest.raises(TypeError, match="label must be a string"):
+        mf.CellBlock("tri3", np.array([[0, 1, 2]]), label=3)  # ty: ignore[invalid-argument-type]

@@ -25,9 +25,12 @@ Not in scope: XDMF / time series, solver input decks beyond the mesh (FEBio `.fe
 
 ## The mesh object (`meshferry.Mesh`)
 - `points`: (n, 2 or 3) float64.
-- `blocks`: list of `CellBlock(type, cells, cell_data)`, in file order. `type` is a FEBio-style
+- `blocks`: list of `CellBlock(type, cells, cell_data, label)`, in file order. `type` is a FEBio-style
   name (`tet4`, `hex20`, `tri3`, ...; `meshferry.cells`). `cells` is (n, nodes) int64,
   **0-based, FEBio node order**. Readers permute their format's order into it; writers back.
+- `label` (optional): the source format's own name for the block's cells where `type` is
+  ambiguous, e.g. Abaqus `C3D8R` vs `C3D8` (both hex8). Writers of that format use it
+  when it is valid for `type` (an explicit writer option still wins); others ignore it.
 - `point_data`: name -> (n, ...) array. Cell data lives on its block.
 - `point_sets`: name -> point indices. `cell_sets`: name -> {block index: cell indices}.
 - Frozen dataclasses, validated on construction (shapes, index ranges, row counts).
@@ -115,8 +118,8 @@ checked against CalculiX's face tables (Abaqus itself cannot be run here). Findi
    `<instance>.<set>`), sets by label, name or `GENERATE`, `INTERNAL` sets usable but not
    returned, element `*SURFACE` -> outward face cells (a face in several surfaces is one
    cell), node `*SURFACE` -> point set, other surface types skipped with a warning. One
-   block per Abaqus type (C3D8 and C3D8R stay apart); the type name itself is not kept,
-   so the writer uses `element_types=` or `abaqus.DEFAULT_NAMES`. Fixtures: gmsh-written
+   block per Abaqus type (C3D8 and C3D8R stay apart), the name kept as the block's
+   `label`; the writer uses `element_types=`, then the label, then `abaqus.DEFAULT_NAMES`. Fixtures: gmsh-written
    .inp (checked against gmsh's API) and a hand-written file in Abaqus/CAE's layout.
    tools/check_abaqus_writer.py reads meshferry's files with meshio (all it can read
    agree; meshio 5.3.5 cannot read C3D27 or C3D15).

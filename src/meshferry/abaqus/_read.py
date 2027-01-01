@@ -232,7 +232,8 @@ def read(path: str | Path) -> Mesh:
     """Read the mesh of an Abaqus input file.
 
     - One cell block per Abaqus element type (C3D8 and C3D8R are separate hex8 blocks), in
-      order of first appearance; connectivity in FEBio node order. Node and element labels
+      order of first appearance, with the type name (upper case) as the block's `label`;
+      connectivity in FEBio node order. Node and element labels
       are ``point_data["id"]`` / ``cell_data["id"]``.
     - ``*NSET`` -> point sets, ``*ELSET`` -> cell sets, element-based ``*SURFACE`` -> a cell
       set of face cells (tri/quad blocks added after the element blocks, outward), node-based
@@ -295,7 +296,7 @@ def read(path: str | Path) -> Mesh:
         inst.elem_block = np.concatenate(eb) if eb else np.empty(0, np.int64)
         inst.elem_row = np.concatenate(er) if er else np.empty(0, np.int64)
     blocks = [
-        CellBlock(element_type(n).name, np.concatenate(c), {"id": np.concatenate(i)})
+        CellBlock(element_type(n).name, np.concatenate(c), {"id": np.concatenate(i)}, label=n)
         for n, c, i in zip(block_names, block_cells, block_ids, strict=True)
     ]
     elem_lookups = [_Lookup(inst.elem_labels, "element") for inst in instances]

@@ -195,8 +195,11 @@ def test_cae_surface_faces_point_the_right_way(cae):
 def test_cae_round_trip_keeps_geometry_and_sets(tmp_path, cae):
     """Written flat (ids repeat across instances, so renumbered, with a warning)."""
     with pytest.warns(UserWarning, match="repeats"):
-        abaqus.write(tmp_path / "out.inp", cae, element_types={"quad4": "S4R", "hex8": "C3D8R"})
+        abaqus.write(tmp_path / "out.inp", cae)
+    text = (tmp_path / "out.inp").read_text()
+    assert "*Element, type=C3D8R" in text and "*Element, type=S4R" in text  # from the block labels
     back = abaqus.read(tmp_path / "out.inp")
+    assert [b.label for b in back.blocks] == ["C3D8R", "S4R", None]
     np.testing.assert_array_equal(back.points, cae.points)
     assert [(b.type, len(b)) for b in back.blocks] == [("hex8", 4), ("quad4", 1), ("quad4", 6)]
     for b in range(3):
@@ -361,3 +364,24 @@ def test_gmsh_mesh_to_abaqus_keeps_named_groups(tmp_path):
     assert sorted(back.cell_sets) == ["boundary", "solid"]
     assert [b.type for b in back.blocks] == ["hex27", "quad9"]
     check_node_positions(back)
+
+
+def test_labels_keep_abaqus_names_and_element_types_override(tmp_path):
+    text = BASE + "*Element, type=c3d4h\n2, 1, 2, 4, 3\n"
+    (tmp_path / "m.inp").write_text(text)
+    mesh = abaqus.read(tmp_path / "m.inp")
+    assert [(b.type, b.label) for b in mesh.blocks] == [("tet4", "C3D4"), ("tet4", "C3D4H")]
+    abaqus.write(tmp_path / "kept.inp", mesh)
+    assert [b.label for b in abaqus.read(tmp_path / "kept.inp").blocks] == ["C3D4", "C3D4H"]
+    abaqus.write(tmp_path / "forced.inp", mesh, element_types={"tet4": "C3D4T"})
+    forced = abaqus.read(tmp_path / "forced.inp").blocks  # now one Abaqus type: one block
+    assert [(b.label, len(b)) for b in forced] == [("C3D4T", 2)]
+
+
+@pytest.mark.parametrize("label", ["HE8", "S4R", "", None])
+def test_labels_that_are_not_abaqus_names_for_the_type_are_ignored(tmp_path, label):
+    x, y, z = np.meshgrid([0.0, 1], [0.0, 1], [0.0, 1], indexing="ij")
+    points = np.column_stack([x.ravel(), y.ravel(), z.ravel()])
+    hexa = mf.CellBlock("hex8", np.array([[0, 4, 6, 2, 1, 5, 7, 3]]), label=label)
+    abaqus.write(tmp_path / "out.inp", mf.Mesh(points, [hexa]))
+    assert "*Element, type=C3D8\n" in (tmp_path / "out.inp").read_text()
