@@ -1,0 +1,14 @@
+** Included by cae_style.inp: a part with one shell element.
+*Part, name=Plate
+*Node
+1, 0., 0., 0.
+2, 1., 0., 0.
+3, 1., 1., 0.
+4, 0., 1., 0.
+*Element, type=S4R
+1, 1, 2, 3, 4
+*Nset, nset=Plate-Nodes, generate
+1, 4, 1
+*Surface, type=ELEMENT, name=Plate-Bottom
+1, SNEG
+*End Part

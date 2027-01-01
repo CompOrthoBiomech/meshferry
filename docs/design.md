@@ -43,20 +43,27 @@ Why these choices:
 computes permutations from them (`permutation(type, source, target)`, `reorder(...)`). The
 positions are derived from each format's own code, not typed in from manuals
 (tools/node_orders/): FEBio's `shape_fnc` code compiled and evaluated, VTK's
-`InterpolateFunctions`, Gmsh's `getElementProperties`. Findings (2026-12-31):
+`InterpolateFunctions`, Gmsh's `getElementProperties`; Abaqus from gmsh's Abaqus writer,
+checked against CalculiX's face tables (Abaqus itself cannot be run here). Findings
+(2026-12-31):
 
-| Cell type | VTK vs FEBio | Gmsh vs FEBio |
-|---|---|---|
-| hex27 | side-face centres: FEBio 20-23 = VTK 22, 21, 23, 20 | differs (edges and faces) |
-| hex20, tet10, penta15 | same | differs |
-| all others (line2/3, tri3/6, quad4/8/9, tet4, pyra5, penta6, hex8) | same | same |
+| Cell type | VTK vs FEBio | Gmsh vs FEBio | Abaqus vs FEBio |
+|---|---|---|---|
+| hex27 | side-face centres: FEBio 20-23 = VTK 22, 21, 23, 20 | differs (edges and faces) | node 21 is the centroid, 22-27 face centres S1..S6 |
+| hex20, tet10, penta15 | same | differs | same |
+| line3 | same | same | midpoint is node 2 (T3D3, B32) |
+| pyra5 | same | same | none: no tool writes C3D5 to derive it from, so refused |
+| all others (line2, tri3/6, quad4/8/9, tet4, penta6, hex8) | same | same | same |
 
 - The Gmsh -> VTK permutations agree with meshio 5.3.5's for every type (an independent check).
 - pyfebio's `translate_meshio` hex27 permutation gives valid elements, but each rotated
   (the derived order followed by a proper rotation of the reference cube), so element local
   axes differ from the source mesh. pyfebio should take meshferry's order as is.
-- Still to add, with their readers: Abaqus (C3D10, C3D20, C3D27 ...) and MED orders, from
-  their documentation, checked by element volume and face orientation on tool-written files.
+- Abaqus: CalculiX's face lists (S1..S6, outward, midside nodes included) all sit on the
+  derived positions; C3D27 agrees with the Abaqus manual (2016, 28.1.4: node 21 centroid,
+  22-27 on faces 1-6). The same CalculiX corner lists define faces for `*SURFACE`.
+- Still to add, with its reader: MED order, checked by element volume and face orientation
+  on files Salome wrote.
 
 ## Decisions
 1. **Element-based surfaces** (Abaqus `*SURFACE`, element + face id) become explicit face
@@ -64,12 +71,18 @@ positions are derived from each format's own code, not typed in from manuals
    An .inp -> .inp round trip recovers it on write by looking each face up among the solid
    elements' faces (sorted corner nodes -> element, local face): linear time, exact for
    boundary faces. An interior face belongs to two elements; the writer picks the one the
-   face's orientation points out of.
+   face's orientation points out of. As built: only face cells in a set become surfaces
+   (and are then not written as elements); face cells in no set stay elements. Abaqus
+   faces are outward, so an inward-oriented face comes back outward. Shell surfaces
+   (SPOS/SNEG) work the same way; edge surfaces of 2D elements are not supported yet.
 2. **A cell type the target format can't hold**: writing fails with an error naming the type
    and the format. Skipping would silently change the mesh.
 3. **Original ids** (Gmsh node tags, Abaqus node and element numbers, MED numbers) are kept
    by default as `point_data["id"]` and `cell_data["id"]`, so round trips keep numbering.
-   Writers use them when present and unique, else number from 1.
+   Writers use them when present and unique, else number from 1. As built
+   (`meshferry._ids`): cells without an id (no array, or id <= 0) are numbered after the
+   largest id; repeated ids (e.g. Abaqus instances of one part) mean numbering from 1,
+   with a warning. VTU cell data present on some blocks only is filled (NaN, -1 or 0).
 
 ## Testing
 - Round trips per format (write -> read -> equal mesh).
@@ -97,6 +110,15 @@ positions are derived from each format's own code, not typed in from manuals
    tools/check_vtu_writer.py checks VTK reads meshferry's files as meant, in every
    encoding. VTU has no sets: the writer stores them as UInt8 arrays `set:<name>`, which
    the reader turns back into sets (and ParaView can threshold).
-4. Abaqus .inp.
+4. Abaqus .inp (done). Reader: keywords case-insensitive, `*INCLUDE`, parts flattened
+   (instance translation then rotation; with several instances, part sets are named
+   `<instance>.<set>`), sets by label, name or `GENERATE`, `INTERNAL` sets usable but not
+   returned, element `*SURFACE` -> outward face cells (a face in several surfaces is one
+   cell), node `*SURFACE` -> point set, other surface types skipped with a warning. One
+   block per Abaqus type (C3D8 and C3D8R stay apart); the type name itself is not kept,
+   so the writer uses `element_types=` or `abaqus.DEFAULT_NAMES`. Fixtures: gmsh-written
+   .inp (checked against gmsh's API) and a hand-written file in Abaqus/CAE's layout.
+   tools/check_abaqus_writer.py reads meshferry's files with meshio (all it can read
+   agree; meshio 5.3.5 cannot read C3D27 or C3D15).
 5. MED.
 6. pyfebio: replace `translate_meshio` with a `meshferry.Mesh` translator, drop meshio.

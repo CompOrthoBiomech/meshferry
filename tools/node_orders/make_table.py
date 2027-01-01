@@ -1,7 +1,8 @@
 """Write src/meshferry/node_order.py's coordinate tables from derived.json.
 
 derived.json comes from derive.py (needs vtk, gmsh, meshio) and febio_nodes.txt
-(from febio_harness.py, which compiles FEBio's own shape functions). See README.md.
+(from febio_harness.py, which compiles FEBio's own shape functions); derived_abaqus.json
+from derive_abaqus.py (gmsh's Abaqus writer, checked against CalculiX). See README.md.
 """
 
 import json
@@ -30,6 +31,10 @@ for name, r in d.items():
     for i, j in enumerate(g2v):
         gmsh[j] = vtk[i]
     tables["gmsh"][name] = doubled(gmsh)
+
+abaqus = json.loads((here / "derived_abaqus.json").read_text())
+assert not abaqus["problems"], abaqus["problems"]
+tables["abaqus"] = {n: tuple(map(tuple, abaqus["positions"][n])) for n in tables["febio"] if n in abaqus["positions"]}
 
 lines = []
 for fmt, types in tables.items():

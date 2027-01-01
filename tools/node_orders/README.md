@@ -11,12 +11,19 @@ They are derived from each format's own code, not typed in from manuals:
    `vtkCell.InterpolateFunctions`, reads Gmsh's local node coordinates
    (`gmsh.model.mesh.getElementProperties`), and writes `derived.json`. It also checks
    the Gmsh -> VTK permutations against meshio's.
-3. `python make_table.py`: prints the `_NODES` tables for `node_order.py`.
+3. `python derive_abaqus.py <CalculiX src>` (needs gmsh, meshferry; CalculiX source from
+   dhondt.de, e.g. ccx_2.23.src.tar.bz2, about 1.5 MB): reads which Gmsh node gmsh's Abaqus
+   writer puts in each Abaqus slot, checks the result against CalculiX's face tables
+   (addimdnodedload.f: ifaceq, ifacet, ifacew) and C3D27 against the Abaqus manual, and
+   writes `derived_abaqus.json`.
+4. `python make_table.py`: prints the `_NODES` tables for `node_order.py`.
 
 Last run 2026-12-31 (edges added the same day): FEBio master, VTK 9.7.2, gmsh 4.15,
 meshio 5.3.5 (edges: gmsh 5.0.0). Result: VTK and FEBio
 differ only in hex27's four side-face centre nodes; Gmsh differs from VTK in tet10, penta15,
-hex20 and hex27.
+hex20 and hex27. Abaqus (derive_abaqus.py, CalculiX 2.23, gmsh 5.0.0): differs from FEBio
+only in line3 (midpoint second) and hex27 (centroid 21, face centres 22-27); no problems
+against CalculiX's faces; no C3D5 from any tool here, so no pyramid order.
 
 pyfebio's `translate_meshio` hex27 permutation gives valid FEBio elements, but each one
 rotated (the derived order followed by a proper rotation of the reference cube), so element

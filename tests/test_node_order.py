@@ -11,9 +11,12 @@ from meshferry.node_order import _NODES, FORMATS, permutation, reorder
 TYPES = [t for t in mf.CELL_TYPES if t in _NODES["febio"]]
 
 
+MISSING = {"abaqus": {"pyra5"}}  # no tool writes C3D5 to derive it from
+
+
 @pytest.mark.parametrize("fmt", FORMATS)
 def test_tables_cover_the_same_types_with_distinct_nodes(fmt):
-    assert set(_NODES[fmt]) == set(_NODES["febio"])
+    assert set(_NODES[fmt]) == set(_NODES["febio"]) - MISSING.get(fmt, set())
     for name, nodes in _NODES[fmt].items():
         assert len(nodes) == mf.cell_type(name).nodes, (fmt, name)
         assert len(set(nodes)) == len(nodes), (fmt, name)
@@ -24,7 +27,10 @@ def test_tables_cover_the_same_types_with_distinct_nodes(fmt):
 def test_formats_agree_on_corner_nodes(name):
     corners = {"lin": 2, "tri": 3, "qua": 4, "tet": 4, "pyr": 5, "pen": 6, "hex": 8}[name[:3]]
     for fmt in FORMATS:
-        np.testing.assert_array_equal(permutation(name, fmt)[:corners], np.arange(corners), err_msg=f"{fmt} {name}")
+        if name in MISSING.get(fmt, ()):
+            continue
+        expected = [0, 2] if (fmt, name) == ("abaqus", "line3") else list(range(corners))
+        np.testing.assert_array_equal(permutation(name, fmt)[:corners], expected, err_msg=f"{fmt} {name}")
 
 
 def test_vtk_differs_from_febio_only_in_hex27_face_centres():
@@ -60,7 +66,24 @@ def test_reorder_round_trips(name, fmt):
 
 
 def test_unknown_formats_and_types_fail_clearly():
-    with pytest.raises(ValueError, match="unknown node order 'abaqus'"):
-        permutation("hex8", "abaqus")
+    with pytest.raises(ValueError, match="unknown node order 'ansys'"):
+        permutation("hex8", "ansys")
+    with pytest.raises(ValueError, match="no abaqus node order for pyra5"):
+        permutation("pyra5", "abaqus")
     with pytest.raises(ValueError, match=r"no \w+ node order for vertex"):
         permutation("vertex", "vtk")
+
+
+def test_abaqus_differs_from_febio_only_in_line3_and_hex27():
+    """line3: Abaqus numbers the midpoint 2nd (T3D3, B32). hex27: Abaqus node 21 is the
+    centroid and 22..27 the centres of faces S1..S6 (z-, z+, y-, x+, y+, x-); FEBio has
+    the face centres first (y-, x+, y+, x-, z-, z+), then the centroid."""
+    for name in TYPES:
+        if name == "pyra5":
+            continue
+        expected = list(range(mf.cell_type(name).nodes))
+        if name == "line3":
+            expected = [0, 2, 1]
+        if name == "hex27":
+            expected[20:] = [23, 24, 25, 26, 21, 22, 20]
+        assert permutation(name, "abaqus").tolist() == expected, name

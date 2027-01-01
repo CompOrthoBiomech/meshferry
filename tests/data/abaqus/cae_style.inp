@@ -1,0 +1,79 @@
+*Heading
+** Written by hand for meshferry's tests, in the layout Abaqus/CAE writes: parts, an
+** assembly with three instances (one translated and rotated), sets and surfaces.
+*Preprint, echo=NO, model=NO, history=NO, contact=NO
+**
+** PARTS
+**
+*Part, name=Block
+*Node
+      1,           0.,           0.,           0.
+      2,           1.,           0.,           0.
+      3,           2.,           0.,           0.
+      4,           0.,           1.,           0.
+      5,           1.,           1.,           0.
+      6,           2.,           1.,           0.
+      7,           0.,           0.,           1.
+      8,           1.,           0.,           1.
+      9,           2.,           0.,           1.
+     10,           0.,           1.,           1.
+     11,           1.,           1.,           1.
+     12,           2.,           1.,           1.
+*Element, type=C3D8R
+1, 1, 2, 5, 4, 7, 8, 11, 10
+2, 2, 3, 6, 5, 8, 9, 12, 11
+*Nset, nset=Set-Left
+  1,  4,  7, 10
+*Elset, elset=Set-All, generate
+  1,  2,  1
+*Elset, elset=_Surf-Top_S2, internal, generate
+  1,  2,  1
+*Surface, type=ELEMENT, name=Surf-Top
+_Surf-Top_S2, S2
+** Section: Section-1
+*Solid Section, elset=Set-All, material=Mat
+,
+*End Part
+**
+*INCLUDE, INPUT=cae_style_plate.inp
+**
+** ASSEMBLY
+**
+*Assembly, name=Assembly
+**
+*Instance, name=Block-1, part=Block
+*End Instance
+**
+*Instance, name=Block-2, part=Block
+          0.,           0.,           3.
+          0.,           0.,           3.,           0.,           0.,           4.,          90.
+*End Instance
+**
+*Instance, name=Plate-1, part=Plate
+          0.,           0.,           5.
+*End Instance
+**
+*Nset, nset=Fixed, instance=Block-1
+ 1, 4
+*Nset, nset=Fixed, instance=Block-2
+ Set-Left
+*Elset, elset=_Contact_S1, internal, instance=Block-2
+ 1,
+*Surface, type=ELEMENT, name=Contact
+_Contact_S1, S1
+*Surface, type=NODE, name=Tip
+Block-1.Set-Left, 1.
+*End Assembly
+**
+** MATERIALS
+**
+*Material, name=Mat
+*Elastic
+ 1000., 0.3
+** ----------------------------------------------------------------
+*Step, name=Step-1, nlgeom=NO
+*Static
+1., 1., 1e-05, 1.
+*Boundary
+Fixed, ENCASTRE
+*End Step
