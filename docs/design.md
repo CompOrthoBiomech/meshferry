@@ -16,7 +16,7 @@ FE meshes actually travel in, a typed mesh object, and few dependencies (numpy, 
 | Format | Read | Write | Notes |
 |---|---|---|---|
 | Gmsh MSH 4.1 (ASCII, binary) | yes | yes | physical groups -> point/cell sets. MSH 2.2 read later, if asked for |
-| VTU (VTK XML unstructured grid) | yes | yes | ASCII, inline and appended; raw or base64; zlib or lzma; UInt32/UInt64 headers. Each array decoded to its own length |
+| VTU (VTK XML unstructured grid) | yes | yes | ASCII, inline and appended; raw or base64; zlib or lzma (LZ4 refused); UInt32/UInt64 headers; either byte order; several pieces. Each array decoded to its own length. Cells grouped by type (file order kept within a type); sets as UInt8 `set:<name>` arrays |
 | Legacy VTK (.vtk 4.2/5.1) | later | later | |
 | Abaqus .inp | yes | yes | the mesh subset: `*NODE`, `*ELEMENT`, `*NSET`, `*ELSET` (incl. `GENERATE`), element-based `*SURFACE`, `*INCLUDE`, Part/Assembly/Instance flattened |
 | MED (Salome, code_aster; HDF5) | yes | yes | MED 3.x/4.x; families -> named point/cell groups |
@@ -91,7 +91,12 @@ positions are derived from each format's own code, not typed in from manuals
    blocks; gmsh accepts several per entity). Written files read back identically, and
    tools/check_gmsh_writer.py checks that gmsh itself sees the same nodes, elements (in
    Gmsh node order) and physical groups.
-3. VTU reader and writer.
+3. VTU reader and writer (done). Fixtures: one mesh of every cell type built by VTK 9.7.2
+   itself (vtkCellTypeSource), written in each of VTK's layouts (tests/data/vtu/
+   make_fixtures.py); the tests compare with VTK's reader and check node positions.
+   tools/check_vtu_writer.py checks VTK reads meshferry's files as meant, in every
+   encoding. VTU has no sets: the writer stores them as UInt8 arrays `set:<name>`, which
+   the reader turns back into sets (and ParaView can threshold).
 4. Abaqus .inp.
 5. MED.
 6. pyfebio: replace `translate_meshio` with a `meshferry.Mesh` translator, drop meshio.

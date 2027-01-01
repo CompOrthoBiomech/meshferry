@@ -7,11 +7,11 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from geometry import check_node_positions
 
 import meshferry as mf
 from meshferry import gmsh
 from meshferry.cells import BY_GMSH
-from meshferry.node_order import _NODES
 
 DATA = Path(__file__).parent / "data" / "gmsh"
 FIXTURES = sorted(p.stem for p in DATA.glob("*.msh"))
@@ -43,45 +43,11 @@ def test_one_block_per_element_type_with_tags_and_entities(case):
         assert [sorted(r) for r in tags.tolist()] == [sorted(r) for r in e["nodes"]], gmsh_type
 
 
-def _linear(family: str, corners: np.ndarray, uvw: np.ndarray) -> np.ndarray:
-    """Positions of reference points `uvw` (in the node_order frame, 0..1) interpolated
-    linearly from an element's corner coordinates."""
-    u, v, w = uvw.T
-    c = corners
-    if family in ("tri", "tet"):
-        out = c[0] + np.outer(u, c[1] - c[0]) + np.outer(v, c[2] - c[0])
-        return out + (np.outer(w, c[3] - c[0]) if family == "tet" else 0)
-    if family == "quad":
-        n = [(1 - u) * (1 - v), u * (1 - v), u * v, (1 - u) * v]
-    elif family == "hex":
-        n = [(1 - u) * (1 - v) * (1 - w), u * (1 - v) * (1 - w), u * v * (1 - w), (1 - u) * v * (1 - w),
-             (1 - u) * (1 - v) * w, u * (1 - v) * w, u * v * w, (1 - u) * v * w]  # fmt: skip
-    elif family == "penta":
-        a = 1 - u - v
-        n = [a * (1 - w), u * (1 - w), v * (1 - w), a * w, u * w, v * w]
-    else:
-        raise ValueError(family)
-    return np.stack(n, axis=1) @ c
-
-
-FAMILY = {"tri": ("tri", 3), "qua": ("quad", 4), "tet": ("tet", 4), "pen": ("penta", 6), "hex": ("hex", 8)}
-
-
 def test_nodes_sit_where_febio_numbering_puts_them(case):
     """Straight-sided elements: every node is at its FEBio reference position mapped
     through the element's corners. Catches any wrong node permutation."""
     _, mesh, _ = case
-    checked = 0
-    for block in mesh.blocks:
-        if block.dimension == 0 or block.type.startswith("line"):
-            continue
-        family, n_corners = FAMILY[block.type[:3]]
-        ref = np.array(_NODES["febio"][block.type], dtype=float) / 2
-        for cell in block.cells:
-            x = mesh.points[cell]
-            np.testing.assert_allclose(_linear(family, x[:n_corners], ref), x, atol=1e-9, err_msg=block.type)
-            checked += 1
-    assert checked
+    assert check_node_positions(mesh)
 
 
 def test_solid_elements_have_positive_volume(case):

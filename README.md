@@ -2,13 +2,13 @@
 
 Slim, typed mesh file translation for finite element work, made for the FEBio community.
 
-Status: **pre-alpha**. The mesh model and Gmsh MSH 4.1 reading and writing are in place;
-other formats are being added (see [docs/design.md](docs/design.md)).
+Status: **pre-alpha**. The mesh model, Gmsh MSH 4.1 and VTU reading and writing are in
+place; Abaqus .inp and MED are being added (see [docs/design.md](docs/design.md)).
 
 | Format | Status |
 |---|---|
 | Gmsh MSH 4.1 | read and write (ASCII and binary) |
-| VTU / VTK XML | planned |
+| VTU / VTK XML | read and write (ASCII, inline and appended binary; zlib, lzma) |
 | Abaqus .inp | planned |
 | MED (Salome, code_aster) | planned |
 

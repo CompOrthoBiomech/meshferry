@@ -1,7 +1,7 @@
 """meshferry: slim, typed mesh file translation for finite element work.
 
-Formats: Gmsh MSH 4.1 (`meshferry.gmsh`); planned (docs/design.md): VTU / legacy VTK,
-Abaqus .inp, MED.
+Formats: Gmsh MSH 4.1 (`meshferry.gmsh`), VTU (`meshferry.vtu`); planned (docs/design.md):
+Abaqus .inp, MED, legacy VTK.
 """
 
 from importlib.metadata import version
