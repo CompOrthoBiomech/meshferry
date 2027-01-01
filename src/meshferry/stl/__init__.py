@@ -19,7 +19,7 @@ from ..mesh import CellBlock, Mesh
 __all__ = ["read", "write"]
 
 _FACET = np.dtype([("normal", "<f4", (3,)), ("vertices", "<f4", (3, 3)), ("attribute", "<u2")])
-_SOLID = re.compile(rb"^[ \t]*solid\b[ \t]*([^\r\n]*)$(.*?)^[ \t]*endsolid\b[^\r\n]*$", re.MULTILINE | re.DOTALL)
+_SOLID = re.compile(rb"^[ \t]*solid\b[ \t]*([^\r\n]*)\r?$(.*?)^[ \t]*endsolid\b[^\n]*$", re.MULTILINE | re.DOTALL)
 _VERTEX = re.compile(rb"vertex\s+(\S+)\s+(\S+)\s+(\S+)")
 
 
@@ -114,7 +114,7 @@ def write(path: str | Path, mesh: Mesh, *, binary: bool = True, name: str = "mes
             lines.append("    endloop")
             lines.append("  endfacet")
         lines.append(f"endsolid {solid}")
-    Path(path).write_text("\n".join(lines) + "\n")
+    Path(path).write_text("\n".join(lines) + "\n", newline="\n")
 
 
 def _solids(mesh: Mesh, n: int, name: str) -> list[tuple[str, NDArray[np.int64]]]:

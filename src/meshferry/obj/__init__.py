@@ -136,4 +136,4 @@ def write(path: str | Path, mesh: Mesh) -> None:
                 lines.append("g " + " ".join(sets) if sets else "g")
                 current = sets
             lines.append(key + " " + " ".join(map(str, cell)))
-    Path(path).write_text("\n".join(lines) + "\n")
+    Path(path).write_text("\n".join(lines) + "\n", newline="\n")

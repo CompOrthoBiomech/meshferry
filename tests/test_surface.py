@@ -276,3 +276,10 @@ def test_stl_overlapping_sets_give_one_solid(tmp_path):
         warnings.simplefilter("error")
         stl.write(tmp_path / "m.stl", mesh, binary=False, name="whole")
     assert (tmp_path / "m.stl").read_text().count("solid whole") == 2  # solid ... endsolid
+
+
+def test_stl_and_obj_with_windows_line_endings(tmp_path):
+    for name, module in (("gmsh_solids.stl", stl), ("sphere_plane.obj", obj)):
+        text = (DATA / name).read_bytes().replace(b"\r\n", b"\n")
+        (tmp_path / name).write_bytes(text.replace(b"\n", b"\r\n"))
+        assert_same(module.read(tmp_path / name), module.read(DATA / name))
