@@ -27,3 +27,6 @@ community. Read `docs/design.md` before changing the model or adding a format.
 - `uv run pytest`
 - `uv run ruff check . && uv run ruff format .`
 - `uv run ty check`
+- `uv sync --group docs && uv run sphinx-build -W -b html docs docs/_build/html` - docs
+- Release: a GitHub release tagged `v<version>` (= `pyproject.toml` version) runs
+  `.github/workflows/release.yml`: test -> docs to gh-pages -> PyPI (trusted publishing)

@@ -1,6 +1,12 @@
 # meshferry
 
+[![Test](https://github.com/CompOrthoBiomech/meshferry/actions/workflows/test.yml/badge.svg)](https://github.com/CompOrthoBiomech/meshferry/actions/workflows/test.yml)
+[![Coverage](https://img.shields.io/endpoint?url=https://comporthobiomech.github.io/meshferry/coverage.json)](https://github.com/CompOrthoBiomech/meshferry/actions/workflows/release.yml)
+[![PyPI](https://img.shields.io/pypi/v/meshferry)](https://pypi.org/project/meshferry/)
+[![Docs](https://img.shields.io/badge/docs-latest-blue)](https://comporthobiomech.github.io/meshferry/)
+
 Slim, typed mesh file translation for finite element work, made for the FEBio community.
+Documentation: <https://comporthobiomech.github.io/meshferry/>.
 
 Status: **pre-alpha**. The mesh model and Gmsh MSH 4.1, VTU, Abaqus .inp, MED and the
 surface formats (VTP, STL, PLY, OBJ) are in place (see [docs/design.md](docs/design.md)).
@@ -43,7 +49,12 @@ uv sync
 uv run pytest
 uv run ruff check . && uv run ruff format .
 uv run ty check
+uv sync --group docs && uv run sphinx-build -W -b html docs docs/_build/html   # docs
 ```
+
+Releases: publishing a GitHub release tagged `v<version>` (matching `pyproject.toml`)
+runs `.github/workflows/release.yml`: tests, then the docs to GitHub Pages, then the
+package to PyPI (trusted publishing).
 
 ## License
 Apache-2.0

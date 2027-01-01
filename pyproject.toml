@@ -1,12 +1,12 @@
 [project]
 name = "meshferry"
 version = "0.1.0.dev0"
-description = "Slim, typed mesh file translation (Gmsh, VTU/VTK, Abaqus .inp, MED) for finite element work, FEBio in particular."
+description = "Slim, typed mesh file translation (Gmsh, VTU/VTP, Abaqus .inp, MED, STL, PLY, OBJ) for finite element work, FEBio in particular."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{ name = "Scott Sibole" }]
-keywords = ["mesh", "finite element", "FEBio", "gmsh", "vtk", "abaqus", "med", "file formats"]
+keywords = ["mesh", "finite element", "FEBio", "gmsh", "vtk", "abaqus", "med", "stl", "ply", "obj", "file formats"]
 classifiers = [
     "Development Status :: 2 - Pre-Alpha",
     "Intended Audience :: Science/Research",
@@ -26,10 +26,13 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://github.com/CompOrthoBiomech/meshferry"
+Documentation = "https://comporthobiomech.github.io/meshferry/"
 Issues = "https://github.com/CompOrthoBiomech/meshferry/issues"
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.6", "ty>=1.0"]
+dev = ["pytest>=8", "pytest-cov>=6", "ruff>=0.6", "ty>=1.0"]
+# Sphinx documentation (docs/): uv sync --group docs; uv run sphinx-build -W -b html docs docs/_build/html
+docs = ["sphinx>=8", "furo>=2025.9", "myst-parser>=4", "sphinx-copybutton>=0.5"]
 
 [build-system]
 requires = ["uv_build>=0.8.13,<0.10"]
@@ -47,4 +50,4 @@ testpaths = ["tests"]
 
 [tool.ty.src]
 # tools/ scripts run in their own environment (vtk, gmsh, meshio); see tools/node_orders/README.md
-exclude = ["tools", "tests/data"]
+exclude = ["tools", "tests/data", "docs"]
