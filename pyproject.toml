@@ -1,6 +1,6 @@
 [project]
 name = "meshferry"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Slim, typed mesh file translation (Gmsh, VTU/VTP, Abaqus .inp, MED, STL, PLY, OBJ) for finite element work, FEBio in particular."
 readme = "README.md"
 license = "Apache-2.0"
