@@ -1,8 +1,8 @@
 # CLAUDE.md - agent guide for meshferry
 
-Slim, typed mesh file translation (Gmsh MSH 4.1, VTU/VTK, Abaqus .inp, MED) replacing
-meshio for our projects (pyfebio first) and the FEBio community. Read `docs/design.md`
-before changing the model or adding a format.
+Slim, typed mesh file translation (Gmsh MSH 4.1, VTU/VTP, Abaqus .inp, MED; STL, PLY,
+OBJ for surfaces) replacing meshio for our projects (pyfebio first) and the FEBio
+community. Read `docs/design.md` before changing the model or adding a format.
 
 ## Invariants
 - Dependencies: numpy and h5py only. No VTK, gmsh, meshio or pyvista at runtime; they

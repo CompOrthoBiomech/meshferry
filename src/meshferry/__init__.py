@@ -1,7 +1,9 @@
 """meshferry: slim, typed mesh file translation for finite element work.
 
 Formats: Gmsh MSH 4.1 (`meshferry.gmsh`), VTU (`meshferry.vtu`), Abaqus .inp
-(`meshferry.abaqus`), MED (`meshferry.med`); planned (docs/design.md): legacy VTK.
+(`meshferry.abaqus`), MED (`meshferry.med`); surfaces: VTP (`meshferry.vtp`), STL
+(`meshferry.stl`), PLY (`meshferry.ply`), OBJ (`meshferry.obj`). Planned (docs/design.md):
+legacy VTK.
 """
 
 from importlib.metadata import version

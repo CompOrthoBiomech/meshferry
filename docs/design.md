@@ -17,6 +17,10 @@ FE meshes actually travel in, a typed mesh object, and few dependencies (numpy, 
 |---|---|---|---|
 | Gmsh MSH 4.1 (ASCII, binary) | yes | yes | physical groups -> point/cell sets. MSH 2.2 read later, if asked for |
 | VTU (VTK XML unstructured grid) | yes | yes | ASCII, inline and appended; raw or base64; zlib or lzma (LZ4 refused); UInt32/UInt64 headers; either byte order; several pieces. Each array decoded to its own length. Cells grouped by type (file order kept within a type); sets as UInt8 `set:<name>` arrays |
+| VTP (VTK XML PolyData) | yes | yes | the VTU layouts; Verts/Lines/Strips/Polys -> vertex, line2, tri3, quad4 (poly-vertices, polylines and strips split as VTK splits them; other polygons refused); sets as in VTU |
+| STL (ASCII, binary) | yes | yes | tri3 only; repeated vertices merged; several ASCII solids -> cell sets, and cell sets that split the triangles -> solids |
+| PLY (ASCII, binary either endian) | yes | yes | tri3, quad4; vertex/face scalar properties -> point/cell data (`name_0..k` <-> (n, k) arrays); no sets |
+| OBJ (Wavefront) | yes | yes | `v`, `f` (tri3, quad4), `l`, `p`; `g`/`o` -> cell sets; normals, texture coordinates and materials ignored |
 | Legacy VTK (.vtk 4.2/5.1) | later | later | |
 | Abaqus .inp | yes | yes | the mesh subset: `*NODE`, `*ELEMENT`, `*NSET`, `*ELSET` (incl. `GENERATE`), element-based `*SURFACE`, `*INCLUDE`, Part/Assembly/Instance flattened |
 | MED (Salome, code_aster; HDF5) | yes | yes | reads MED 3.x and later (tested: 4.x from MEDCoupling, 6.0 from gmsh, whose arrays are row by row), writes MED 4.0; families -> named point/cell groups; numbers -> ids; per-node and per-cell fields -> data |
@@ -140,4 +144,10 @@ MED writer, checked with MEDCoupling's cell models. Findings (2026-12-31):
    and a gmsh-written MED 6 file (checked against gmsh's API). tools/check_med_writer.py:
    MEDCoupling and gmsh read meshferry's files of every test mesh as meant (gmsh's MED
    reader drops quadratic cells in a dimension that also has linear ones).
-6. pyfebio: replace `translate_meshio` with a `meshferry.Mesh` translator, drop meshio.
+6. Surface formats: STL, PLY, OBJ, VTP (done). Shell meshes only: each writer refuses
+   cell types its format cannot hold (decision 2), and warns for data or sets it cannot
+   store. Fixtures (tests/data/surface/make_fixtures.py): VTK 9's own writers, checked
+   against VTK's readers, and gmsh's multi-solid ASCII STL. tools/check_surface_writers.py:
+   VTK reads meshferry's files of every test surface as meant (vtkPLYReader keeps points
+   as float32, so PLY is compared to that precision).
+7. pyfebio: replace `translate_meshio` with a `meshferry.Mesh` translator, drop meshio.

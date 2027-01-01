@@ -2,8 +2,8 @@
 
 Slim, typed mesh file translation for finite element work, made for the FEBio community.
 
-Status: **pre-alpha**. The mesh model and Gmsh MSH 4.1, VTU, Abaqus .inp and MED reading
-and writing are in place (see [docs/design.md](docs/design.md)).
+Status: **pre-alpha**. The mesh model and Gmsh MSH 4.1, VTU, Abaqus .inp, MED and the
+surface formats (VTP, STL, PLY, OBJ) are in place (see [docs/design.md](docs/design.md)).
 
 | Format | Status |
 |---|---|
@@ -11,6 +11,10 @@ and writing are in place (see [docs/design.md](docs/design.md)).
 | VTU / VTK XML | read and write (ASCII, inline and appended binary; zlib, lzma) |
 | Abaqus .inp | read and write (nodes, elements, sets, surfaces; parts and instances flattened) |
 | MED (Salome, code_aster) | read and write (node and cell groups, numbers, per-node and per-cell fields) |
+| VTP / VTK XML PolyData | read and write (surfaces, lines, vertices) |
+| STL | read and write (ASCII and binary; named solids as sets) |
+| PLY | read and write (ASCII and binary; triangles and quads, vertex and face properties) |
+| OBJ | read and write (faces, lines, points; groups as sets) |
 
 Why another mesh library? meshio is no longer maintained, its VTU reader fails on Python
 3.13.13 and later, and its API is awkward for FE work. meshferry keeps meshio's virtue of
