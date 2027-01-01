@@ -27,8 +27,8 @@ def test_tables_cover_the_same_types_with_distinct_nodes(fmt):
 def test_formats_agree_on_corner_nodes(name):
     corners = {"lin": 2, "tri": 3, "qua": 4, "tet": 4, "pyr": 5, "pen": 6, "hex": 8}[name[:3]]
     for fmt in FORMATS:
-        if name in MISSING.get(fmt, ()):
-            continue
+        if name in MISSING.get(fmt, ()) or fmt == "med":
+            continue  # MED reverses the bottom face: test_med_differs_from_febio_in_every_3d_cell
         expected = [0, 2] if (fmt, name) == ("abaqus", "line3") else list(range(corners))
         np.testing.assert_array_equal(permutation(name, fmt)[:corners], expected, err_msg=f"{fmt} {name}")
 
@@ -58,7 +58,7 @@ def test_gmsh_to_vtk_matches_meshio(name):
 
 
 @pytest.mark.parametrize("name", TYPES)
-@pytest.mark.parametrize("fmt", ["vtk", "gmsh"])
+@pytest.mark.parametrize("fmt", ["vtk", "gmsh", "med"])
 def test_reorder_round_trips(name, fmt):
     n = mf.cell_type(name).nodes
     cells = np.arange(2 * n).reshape(2, n)
@@ -70,8 +70,13 @@ def test_unknown_formats_and_types_fail_clearly():
         permutation("hex8", "ansys")
     with pytest.raises(ValueError, match="no abaqus node order for pyra5"):
         permutation("pyra5", "abaqus")
-    with pytest.raises(ValueError, match=r"no \w+ node order for vertex"):
-        permutation("vertex", "vtk")
+    with pytest.raises(ValueError, match="no abaqus node order for pyra5"):
+        reorder(np.zeros((1, 5)), "pyra5", "febio", "abaqus")
+
+
+def test_a_vertex_has_nothing_to_permute():
+    for fmt in FORMATS:
+        assert permutation("vertex", fmt).tolist() == [0]
 
 
 def test_abaqus_differs_from_febio_only_in_line3_and_hex27():
@@ -87,3 +92,21 @@ def test_abaqus_differs_from_febio_only_in_line3_and_hex27():
         if name == "hex27":
             expected[20:] = [23, 24, 25, 26, 21, 22, 20]
         assert permutation(name, "abaqus").tolist() == expected, name
+
+
+def test_med_differs_from_febio_in_every_3d_cell():
+    """MED numbers the bottom face of 3D cells the other way round (so its normal points
+    into the cell); lines and 2D cells match FEBio."""
+    bottom_reversed = {
+        "tet4": [0, 2, 1, 3],
+        "tet10": [0, 2, 1, 3, 6, 5, 4, 7, 9, 8],
+        "pyra5": [0, 3, 2, 1, 4],
+        "penta6": [0, 2, 1, 3, 5, 4],
+        "penta15": [0, 2, 1, 3, 5, 4, 8, 7, 6, 11, 10, 9, 12, 14, 13],
+        "hex8": [0, 3, 2, 1, 4, 7, 6, 5],
+        "hex20": [0, 3, 2, 1, 4, 7, 6, 5, 11, 10, 9, 8, 15, 14, 13, 12, 16, 19, 18, 17],
+        "hex27": [0, 3, 2, 1, 4, 7, 6, 5, 11, 10, 9, 8, 15, 14, 13, 12, 16, 19, 18, 17, 24, 23, 22, 21, 20, 25, 26],
+    }
+    for name in TYPES:
+        expected = bottom_reversed.get(name, list(range(mf.cell_type(name).nodes)))
+        assert permutation(name, "med").tolist() == expected, name

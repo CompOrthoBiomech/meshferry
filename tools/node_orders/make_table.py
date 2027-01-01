@@ -2,7 +2,8 @@
 
 derived.json comes from derive.py (needs vtk, gmsh, meshio) and febio_nodes.txt
 (from febio_harness.py, which compiles FEBio's own shape functions); derived_abaqus.json
-from derive_abaqus.py (gmsh's Abaqus writer, checked against CalculiX). See README.md.
+from derive_abaqus.py (gmsh's Abaqus writer, checked against CalculiX); derived_med.json
+from derive_med.py (gmsh's MED writer, checked with MEDCoupling's cell model). See README.md.
 """
 
 import json
@@ -35,6 +36,9 @@ for name, r in d.items():
 abaqus = json.loads((here / "derived_abaqus.json").read_text())
 assert not abaqus["problems"], abaqus["problems"]
 tables["abaqus"] = {n: tuple(map(tuple, abaqus["positions"][n])) for n in tables["febio"] if n in abaqus["positions"]}
+med = json.loads((here / "derived_med.json").read_text())
+assert not med["problems"], med["problems"]
+tables["med"] = {n: tuple(map(tuple, med["positions"][n])) for n in tables["febio"] if n in med["positions"]}
 
 lines = []
 for fmt, types in tables.items():

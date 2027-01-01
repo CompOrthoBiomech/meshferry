@@ -19,7 +19,7 @@ FE meshes actually travel in, a typed mesh object, and few dependencies (numpy, 
 | VTU (VTK XML unstructured grid) | yes | yes | ASCII, inline and appended; raw or base64; zlib or lzma (LZ4 refused); UInt32/UInt64 headers; either byte order; several pieces. Each array decoded to its own length. Cells grouped by type (file order kept within a type); sets as UInt8 `set:<name>` arrays |
 | Legacy VTK (.vtk 4.2/5.1) | later | later | |
 | Abaqus .inp | yes | yes | the mesh subset: `*NODE`, `*ELEMENT`, `*NSET`, `*ELSET` (incl. `GENERATE`), element-based `*SURFACE`, `*INCLUDE`, Part/Assembly/Instance flattened |
-| MED (Salome, code_aster; HDF5) | yes | yes | MED 3.x/4.x; families -> named point/cell groups |
+| MED (Salome, code_aster; HDF5) | yes | yes | reads MED 3.x and later (tested: 4.x from MEDCoupling, 6.0 from gmsh, whose arrays are row by row), writes MED 4.0; families -> named point/cell groups; numbers -> ids; per-node and per-cell fields -> data |
 
 Not in scope: XDMF / time series, solver input decks beyond the mesh (FEBio `.feb` is pyfebio's job).
 
@@ -47,16 +47,17 @@ computes permutations from them (`permutation(type, source, target)`, `reorder(.
 positions are derived from each format's own code, not typed in from manuals
 (tools/node_orders/): FEBio's `shape_fnc` code compiled and evaluated, VTK's
 `InterpolateFunctions`, Gmsh's `getElementProperties`; Abaqus from gmsh's Abaqus writer,
-checked against CalculiX's face tables (Abaqus itself cannot be run here). Findings
-(2026-12-31):
+checked against CalculiX's face tables (Abaqus itself cannot be run here); MED from gmsh's
+MED writer, checked with MEDCoupling's cell models. Findings (2026-12-31):
 
-| Cell type | VTK vs FEBio | Gmsh vs FEBio | Abaqus vs FEBio |
-|---|---|---|---|
-| hex27 | side-face centres: FEBio 20-23 = VTK 22, 21, 23, 20 | differs (edges and faces) | node 21 is the centroid, 22-27 face centres S1..S6 |
-| hex20, tet10, penta15 | same | differs | same |
-| line3 | same | same | midpoint is node 2 (T3D3, B32) |
-| pyra5 | same | same | none: no tool writes C3D5 to derive it from, so refused |
-| all others (line2, tri3/6, quad4/8/9, tet4, penta6, hex8) | same | same | same |
+| Cell type | VTK vs FEBio | Gmsh vs FEBio | Abaqus vs FEBio | MED vs FEBio |
+|---|---|---|---|---|
+| hex27 | side-face centres: FEBio 20-23 = VTK 22, 21, 23, 20 | differs (edges and faces) | node 21 is the centroid, 22-27 face centres S1..S6 | bottom face reversed, edges and faces follow |
+| hex20, tet10, penta15 | same | differs | same | bottom face reversed, edges follow |
+| tet4, penta6, hex8 | same | same | same | bottom face reversed |
+| pyra5 | same | same | none: no tool writes C3D5 to derive it from, so refused | bottom face reversed |
+| line3 | same | same | midpoint is node 2 (T3D3, B32) | same |
+| all others (line2, tri3/6, quad4/8/9) | same | same | same | same |
 
 - The Gmsh -> VTK permutations agree with meshio 5.3.5's for every type (an independent check).
 - pyfebio's `translate_meshio` hex27 permutation gives valid elements, but each rotated
@@ -65,8 +66,11 @@ checked against CalculiX's face tables (Abaqus itself cannot be run here). Findi
 - Abaqus: CalculiX's face lists (S1..S6, outward, midside nodes included) all sit on the
   derived positions; C3D27 agrees with the Abaqus manual (2016, 28.1.4: node 21 centroid,
   22-27 on faces 1-6). The same CalculiX corner lists define faces for `*SURFACE`.
-- Still to add, with its reader: MED order, checked by element volume and face orientation
-  on files Salome wrote.
+- MED: gmsh's MED writer (one element placed at Gmsh's reference positions) gives the
+  order; MEDCoupling 9.15 confirms every 3D cell has positive volume and none is flagged as
+  badly oriented, and every edge's midside node is at its midpoint (MEDCoupling's
+  `GetDefaultReferenceCoordinatesOf` tables are not self-consistent, so they are not used).
+  The check catches a swapped edge group, a swapped midside node and a reversed tet.
 
 ## Decisions
 1. **Element-based surfaces** (Abaqus `*SURFACE`, element + face id) become explicit face
@@ -123,5 +127,17 @@ checked against CalculiX's face tables (Abaqus itself cannot be run here). Findi
    .inp (checked against gmsh's API) and a hand-written file in Abaqus/CAE's layout.
    tools/check_abaqus_writer.py reads meshferry's files with meshio (all it can read
    agree; meshio 5.3.5 cannot read C3D27 or C3D15).
-5. MED.
+5. MED (done). Reader (h5py): the file's only mesh (or `mesh=`), one block per MED type,
+   highest dimension first; `NUM` -> `id`; families -> point sets (node groups) and cell
+   sets (groups on cells of any dimension); fields with one value per node or cell (last
+   step) -> data, others skipped with a warning. Arrays are column by column, except
+   datasets with `ILC` = 0 (MED 5+, as gmsh writes them), row by row. Writer: MED 4.0
+   (MED 4.1 files need per-field index attributes MED libraries crash without), strings
+   and group-name arrays typed as the MED library writes them, one family per combination
+   of groups, blocks of one type stored together, element numbers for the types that
+   have ids. Fixtures: MEDCoupling-built meshes of every type but pyra5 with groups on
+   cells, faces and nodes, numbers and fields (checked against MEDCoupling's reading),
+   and a gmsh-written MED 6 file (checked against gmsh's API). tools/check_med_writer.py:
+   MEDCoupling and gmsh read meshferry's files of every test mesh as meant (gmsh's MED
+   reader drops quadratic cells in a dimension that also has linear ones).
 6. pyfebio: replace `translate_meshio` with a `meshferry.Mesh` translator, drop meshio.
