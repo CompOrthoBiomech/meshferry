@@ -1,5 +1,6 @@
-"""Gmsh MSH files. Reads MSH 4.1 (ASCII and binary); writing comes next."""
+"""Gmsh MSH files: read and write MSH 4.1 (ASCII and binary)."""
 
 from ._msh41 import read
+from ._write41 import write
 
-__all__ = ["read"]
+__all__ = ["read", "write"]

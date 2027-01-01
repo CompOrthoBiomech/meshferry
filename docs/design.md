@@ -79,12 +79,18 @@ positions are derived from each format's own code, not typed in from manuals
 
 ## Plan
 1. Core model, cell table, node order tables.
-2. Gmsh MSH 4.1 reader (done), then writer: pyfebio's and bkrsim's need. The reader makes
+2. Gmsh MSH 4.1 reader and writer (done): pyfebio's and bkrsim's need. The reader makes
    one block per element type (cell data `id` = element tag, `gmsh:entity`), keeps node
    tags as point data `id`, turns physical groups into cell sets (and dimension-0 groups
    into point sets too), and refuses partitioned files and other MSH versions. Fixtures
    come from gmsh 5.0.0 (tests/data/gmsh/make_fixtures.py); the tests check every node
    against its FEBio reference position interpolated from the element's corners.
+   The writer makes Gmsh entities from the sets (elements of one dimension with the same
+   original entity and the same cell sets share one), keeps ids by default, writes point
+   sets as vertex elements, and keeps point and cell order (runs of node and element
+   blocks; gmsh accepts several per entity). Written files read back identically, and
+   tools/check_gmsh_writer.py checks that gmsh itself sees the same nodes, elements (in
+   Gmsh node order) and physical groups.
 3. VTU reader and writer.
 4. Abaqus .inp.
 5. MED.
