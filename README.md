@@ -18,7 +18,8 @@ few dependencies (numpy, h5py) and gives you:
 
 - one `Mesh` object: points, cell blocks, point/cell data, named point and cell sets;
 - FEBio-style cell type names (`tet10`, `hex20`, `tri3`, ...);
-- 0-based connectivity in VTK node order, whatever the file format.
+- 0-based connectivity in FEBio node order, whatever the file format, so meshes go
+  straight into FEBio (pyfebio) without reordering.
 
 ```python
 import numpy as np

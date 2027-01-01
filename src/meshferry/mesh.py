@@ -21,7 +21,7 @@ def _out_of_range(indices: NDArray | list[int], n: int) -> bool:
 class CellBlock:
     """Cells of one type.
 
-    `cells` is (n, nodes per cell): 0-based point indices, in VTK node order.
+    `cells` is (n, nodes per cell): 0-based point indices, in FEBio node order.
     `cell_data` arrays have one row per cell of this block.
     """
 

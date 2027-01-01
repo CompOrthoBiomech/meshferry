@@ -7,9 +7,11 @@ before changing the model or adding a format.
 ## Invariants
 - Dependencies: numpy and h5py only. No VTK, gmsh, meshio or pyvista at runtime; they
   may be used to make test fixtures.
-- Inside meshferry, connectivity is 0-based and in **VTK node order**; cell types use the
+- Inside meshferry, connectivity is 0-based and in **FEBio node order**; cell types use the
   FEBio-style names in `meshferry/cells.py`. Every reader permutes into that, every writer
-  out of it; permutations live next to their format's reader, with the source cited.
+  out of it, with `meshferry.node_order`. Its position tables are derived, not typed in
+  (tools/node_orders/); a new format gets a table there plus a check against files that
+  format's own tool wrote.
 - `Mesh`/`CellBlock` are frozen and validated on construction; readers build them, never
   mutate them.
 - Decode each binary array to its own length (never "from offset to end of file").

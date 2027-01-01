@@ -1,9 +1,8 @@
 """Cell types: meshferry's names and their ids in each file format.
 
 Names follow FEBio (``tet4``, ``hex20``, ``tri3``, ...). Connectivity inside meshferry
-is 0-based and in VTK node order; each reader permutes its format's order into it,
-and each writer permutes back. Those permutations live with the readers, next to the
-format documentation they come from.
+is 0-based and in FEBio node order; each reader permutes its format's order into it and
+each writer permutes back (``meshferry.node_order``).
 """
 
 from __future__ import annotations

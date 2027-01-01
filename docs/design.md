@@ -27,35 +27,49 @@ Not in scope: XDMF / time series, solver input decks beyond the mesh (FEBio `.fe
 - `points`: (n, 2 or 3) float64.
 - `blocks`: list of `CellBlock(type, cells, cell_data)`, in file order. `type` is a FEBio-style
   name (`tet4`, `hex20`, `tri3`, ...; `meshferry.cells`). `cells` is (n, nodes) int64,
-  **0-based, VTK node order**. Readers permute their format's order into it; writers back.
+  **0-based, FEBio node order**. Readers permute their format's order into it; writers back.
 - `point_data`: name -> (n, ...) array. Cell data lives on its block.
 - `point_sets`: name -> point indices. `cell_sets`: name -> {block index: cell indices}.
 - Frozen dataclasses, validated on construction (shapes, index ranges, row counts).
 
 Why these choices:
-- **VTK node order** is the de facto exchange order and what kneemesh writes; one canonical
-  order means one permutation per format, kept next to that format's reader.
-- **FEBio names** are what our users write in models, so no mapping table in user code.
+- **FEBio node order and FEBio names** are what our users put in models: meshferry output
+  goes into FEBio (pyfebio) with no renaming and no reordering downstream.
 - **Sets keyed by block** keep a set that spans types (a Gmsh physical group of tets and
   prisms) without copying connectivity.
 
-## Open questions
-1. Element-based surfaces (Abaqus `*SURFACE`, element + face id): convert to explicit face
-   blocks at read time (simple for users, loses the element link), or keep a
-   `FaceSet(block, cells, local_face)` type (exact, one more concept)?
-2. Writing a mesh whose cell types a format can't hold (e.g. `pyra5` to Abaqus without the
-   right element name): fail, or skip with a warning?
-3. Original ids (Gmsh node tags, Abaqus element numbers): keep as `point_data["id"]` /
-   `cell_data["id"]` by default, so round trips keep numbering?
+## Node order
+`meshferry.node_order` stores each format's reference node positions per cell type and
+computes permutations from them (`permutation(type, source, target)`, `reorder(...)`). The
+positions are derived from each format's own code, not typed in from manuals
+(tools/node_orders/): FEBio's `shape_fnc` code compiled and evaluated, VTK's
+`InterpolateFunctions`, Gmsh's `getElementProperties`. Findings (2026-12-31):
 
-## Node ordering sources (to fill in with each reader)
-- VTK: `vtkCellType.h` and the VTK file format docs (higher-order cells).
-- Gmsh: "Node ordering" in the Gmsh reference manual.
-- Abaqus: element library docs (C3D10, C3D20, C3D27 ...).
-- MED: MED-fichier documentation (connectivity order per geometry type).
+| Cell type | VTK vs FEBio | Gmsh vs FEBio |
+|---|---|---|
+| hex27 | side-face centres: FEBio 20-23 = VTK 22, 21, 23, 20 | differs (edges and faces) |
+| hex20, tet10, penta15 | same | differs |
+| all others (tri3/6, quad4/8/9, tet4, pyra5, penta6, hex8) | same | same |
 
-Each permutation gets a test against a file written by that format's own tool where we
-can (gmsh, VTK), checked by element volume / face orientation, not by eye.
+- The Gmsh -> VTK permutations agree with meshio 5.3.5's for every type (an independent check).
+- pyfebio's `translate_meshio` hex27 permutation gives valid elements, but each rotated
+  (the derived order followed by a proper rotation of the reference cube), so element local
+  axes differ from the source mesh. pyfebio should take meshferry's order as is.
+- Still to add, with their readers: Abaqus (C3D10, C3D20, C3D27 ...) and MED orders, from
+  their documentation, checked by element volume and face orientation on tool-written files.
+
+## Decisions
+1. **Element-based surfaces** (Abaqus `*SURFACE`, element + face id) become explicit face
+   blocks (tri/quad cells, as a named cell set) at read time; the element link is dropped.
+   An .inp -> .inp round trip recovers it on write by looking each face up among the solid
+   elements' faces (sorted corner nodes -> element, local face): linear time, exact for
+   boundary faces. An interior face belongs to two elements; the writer picks the one the
+   face's orientation points out of.
+2. **A cell type the target format can't hold**: writing fails with an error naming the type
+   and the format. Skipping would silently change the mesh.
+3. **Original ids** (Gmsh node tags, Abaqus node and element numbers, MED numbers) are kept
+   by default as `point_data["id"]` and `cell_data["id"]`, so round trips keep numbering.
+   Writers use them when present and unique, else number from 1.
 
 ## Testing
 - Round trips per format (write -> read -> equal mesh).
@@ -64,7 +78,7 @@ can (gmsh, VTK), checked by element volume / face orientation, not by eye.
 - CI on Linux for Python 3.11-3.14 and on Windows/macOS for one version.
 
 ## Plan
-1. Core model and cell table (this commit).
+1. Core model, cell table, node order tables.
 2. Gmsh MSH 4.1 reader, then writer: pyfebio's and bkrsim's need.
 3. VTU reader and writer.
 4. Abaqus .inp.
