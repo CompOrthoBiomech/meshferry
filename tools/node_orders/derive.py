@@ -21,6 +21,8 @@ HERE = pathlib.Path(__file__).parent
 
 # meshferry name: (FEBio class, VTK class, Gmsh element type, meshio name, family)
 TYPES = {
+    "line2": ("FELine2_", vtk.vtkLine, 1, "line", "line"),
+    "line3": ("FEBeam3_", vtk.vtkQuadraticEdge, 8, "line3", "line"),
     "tri3": ("FETri3", vtk.vtkTriangle, 2, "triangle", "tri"),
     "tri6": ("FETri6", vtk.vtkQuadraticTriangle, 9, "triangle6", "tri"),
     "quad4": ("FEQuad4", vtk.vtkQuad, 3, "quad", "quad"),
@@ -51,6 +53,8 @@ def febio_nodes() -> dict[str, dict[int, tuple[float, ...]]]:
 def from_minus_one_to_one(family: str, x: tuple[float, ...], w_is_zero_one: bool) -> tuple[float, float, float]:
     """FEBio's and Gmsh's reference elements -> the common frame."""
     r, s, t = (list(x) + [0.0, 0.0, 0.0])[:3]
+    if family == "line":
+        return ((r + 1) / 2, 0.0, 0.0)
     if family in ("hex", "quad"):
         return ((r + 1) / 2, (s + 1) / 2, (t + 1) / 2 if family == "hex" else 0.0)
     if family == "penta":
@@ -65,7 +69,7 @@ def vtk_positions(cls, family: str) -> list[tuple[float, float, float]]:
     n = cell.GetNumberOfPoints()
     found: dict[int, tuple[float, float, float]] = {}
     for pc in itertools.product(LATTICE, repeat=3):
-        if family in ("tri", "quad") and pc[2] != 0:
+        if (family in ("tri", "quad") and pc[2] != 0) or (family == "line" and pc[1:] != (0, 0)):
             continue
         w = [0.0] * n
         cell.InterpolateFunctions(list(pc), w)

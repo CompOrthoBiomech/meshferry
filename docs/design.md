@@ -49,7 +49,7 @@ positions are derived from each format's own code, not typed in from manuals
 |---|---|---|
 | hex27 | side-face centres: FEBio 20-23 = VTK 22, 21, 23, 20 | differs (edges and faces) |
 | hex20, tet10, penta15 | same | differs |
-| all others (tri3/6, quad4/8/9, tet4, pyra5, penta6, hex8) | same | same |
+| all others (line2/3, tri3/6, quad4/8/9, tet4, pyra5, penta6, hex8) | same | same |
 
 - The Gmsh -> VTK permutations agree with meshio 5.3.5's for every type (an independent check).
 - pyfebio's `translate_meshio` hex27 permutation gives valid elements, but each rotated
@@ -79,7 +79,12 @@ positions are derived from each format's own code, not typed in from manuals
 
 ## Plan
 1. Core model, cell table, node order tables.
-2. Gmsh MSH 4.1 reader, then writer: pyfebio's and bkrsim's need.
+2. Gmsh MSH 4.1 reader (done), then writer: pyfebio's and bkrsim's need. The reader makes
+   one block per element type (cell data `id` = element tag, `gmsh:entity`), keeps node
+   tags as point data `id`, turns physical groups into cell sets (and dimension-0 groups
+   into point sets too), and refuses partitioned files and other MSH versions. Fixtures
+   come from gmsh 5.0.0 (tests/data/gmsh/make_fixtures.py); the tests check every node
+   against its FEBio reference position interpolated from the element's corners.
 3. VTU reader and writer.
 4. Abaqus .inp.
 5. MED.

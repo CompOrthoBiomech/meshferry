@@ -47,4 +47,4 @@ testpaths = ["tests"]
 
 [tool.ty.src]
 # tools/ scripts run in their own environment (vtk, gmsh, meshio); see tools/node_orders/README.md
-exclude = ["tools"]
+exclude = ["tools", "tests/data"]

@@ -22,7 +22,7 @@ def test_tables_cover_the_same_types_with_distinct_nodes(fmt):
 
 @pytest.mark.parametrize("name", TYPES)
 def test_formats_agree_on_corner_nodes(name):
-    corners = {"tri": 3, "qua": 4, "tet": 4, "pyr": 5, "pen": 6, "hex": 8}[name[:3]]
+    corners = {"lin": 2, "tri": 3, "qua": 4, "tet": 4, "pyr": 5, "pen": 6, "hex": 8}[name[:3]]
     for fmt in FORMATS:
         np.testing.assert_array_equal(permutation(name, fmt)[:corners], np.arange(corners), err_msg=f"{fmt} {name}")
 
